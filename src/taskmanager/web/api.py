@@ -293,11 +293,13 @@ class Api:
 
     def __init__(self, backend: Backend, settings: Optional[dict] = None,
                  on_chrome: Optional[Callable[[str, str, bool], None]] = None,
-                 frame: Optional[Any] = None) -> None:
+                 frame: Optional[Any] = None,
+                 on_ready: Optional[Callable[[], None]] = None) -> None:
         self._backend = backend
         self._settings = dict(settings or config.load_settings())
         self._on_chrome = on_chrome
         self._frame = frame        # frame.WindowFrame, when PAME draws its title bar
+        self._on_ready = on_ready  # swaps the loading card for the window (splash.py)
         self._chrome: Optional[tuple] = None   # last title-bar colours asked for
         self._window = None
         self._lock = threading.RLock()
@@ -382,6 +384,18 @@ class Api:
 
     def get_state(self) -> dict:
         return self._run(lambda: None)
+
+    def page_ready(self) -> dict:
+        """The page is built and waiting behind the loading card.
+
+        Runs the hand-over once, on its own thread, so this call returns at
+        once and the hand-over is free to talk back to the page.
+        """
+        with self._lock:
+            callback, self._on_ready = self._on_ready, None
+        if callback is not None:
+            threading.Thread(target=callback, name="pame-reveal", daemon=True).start()
+        return {"ok": True, "data": None}
 
     def sync(self) -> dict:
         """Pick up changes made outside the window. Cheap when nothing changed."""

@@ -15,7 +15,8 @@ from pathlib import Path
 
 DATA = Path(tempfile.mkdtemp(prefix="taskmanager-test-"))
 os.environ["TASKMANAGER_DATA_DIR"] = str(DATA)
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 
 from taskmanager.web import build_page  # noqa: E402
 from taskmanager.web.api import Api, Backend  # noqa: E402
@@ -295,11 +296,46 @@ def test_window_frame():
           'data-frame="native"' in build_page(api.snapshot(), "dark"))
 
 
+def test_loading_card_handover():
+    from taskmanager.web import splash
+
+    api = fresh_api()
+    check("the intro plays at once without the loading card",
+          "window.__PAME_HOLD__ = true;" not in build_page(api.snapshot(), "dark"))
+    check("the intro waits for the loading card when held",
+          "window.__PAME_HOLD__ = true;" in build_page(api.snapshot(), "dark", hold=True))
+
+    calls, done = [], threading.Event()
+    held = Api(Backend(), {"theme": "dark", "name": ""},
+               on_ready=lambda: (calls.append(1), done.set()))
+    first, second = held.page_ready(), held.page_ready()
+    done.wait(2)
+    check("page_ready answers at once", first["ok"] and second["ok"])
+    check("the hand-over runs exactly once", calls == [1], calls)
+    check("page_ready is harmless with no loading card", api.page_ready()["ok"])
+
+    from PIL import Image, ImageChops, ImageStat
+    card = Image.open(splash.CARD_FILE)
+    globe = Image.open(splash.GLOBE_FILE)
+    check("the card matches the size the loader expects", card.size == splash.CARD_SIZE, card.size)
+    check("the globe animation is a square loop that fits the card",
+          globe.width == globe.height and getattr(globe, "n_frames", 1) > 1
+          and splash.GLOBE_AT[0] + globe.width <= card.width and splash.GLOBE_AT[1] + globe.height <= card.height)
+    still = Image.open(ROOT / "assets" / "splash.png").convert("RGB")
+    globe.seek(0)
+    expected = card.convert("RGB")
+    expected.paste(globe.convert("RGB"), splash.GLOBE_AT)
+    gap = ImageStat.Stat(ImageChops.difference(still, expected).convert("L")).mean[0]
+    check("the .exe's still picture is the card's first frame (so the hand-over can't be seen)",
+          still.size == card.size and gap < 2, gap)
+
+
 if __name__ == "__main__":
     for test in (test_envelope_and_tasks, test_overdue_and_order, test_parsers,
                  test_calendar_notes_exams, test_resources_token_guard,
                  test_sync_picks_up_outside_edits, test_calls_are_serialised,
-                 test_settings_and_page, test_backgrounds, test_window_frame):
+                 test_settings_and_page, test_backgrounds, test_window_frame,
+                 test_loading_card_handover):
         print(test.__name__)
         test()
     print()

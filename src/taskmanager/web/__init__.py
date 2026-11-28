@@ -16,6 +16,8 @@ import json
 import logging
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 from .. import config
@@ -47,11 +49,13 @@ _CSP = ("default-src 'none'; script-src 'unsafe-inline'; "
 _PAGE_BUDGET = 1_800_000
 
 
-def build_page(state: dict, theme: str, photo: str = None, frame: str = "native") -> str:
+def build_page(state: dict, theme: str, photo: str = None, frame: str = "native",
+               hold: bool = False) -> str:
     """Inline the CSS, script, font and first state into one HTML string.
 
     `photo` is the custom background picture as a data: URL, if there is one.
     `frame` is "custom" when the page draws the window's title bar buttons.
+    `hold` keeps the intro back until the loading card hands over (splash.py).
     """
     html = (UI_DIR / "index.html").read_text(encoding="utf-8")
     css = (UI_DIR / "app.css").read_text(encoding="utf-8")
@@ -77,20 +81,28 @@ def build_page(state: dict, theme: str, photo: str = None, frame: str = "native"
     fits = bool(photo) and photo.startswith("data:image/jpeg;base64,") \
         and len(page) + len(boot) + len(photo) < _PAGE_BUDGET
     page = page.replace("/*{{PHOTO}}*/", f':root{{--bg-photo:url("{photo}")}}' if fits else "")
+    hold_flag = " window.__PAME_HOLD__ = true;" if hold else ""
     # User data goes in last, so no later replace() can touch it.
-    return page.replace("/*{{BOOT}}*/", f"window.__BOOT__ = {boot};")
+    return page.replace("/*{{BOOT}}*/", f"window.__BOOT__ = {boot};{hold_flag}")
 
 
 def main(argv=None) -> int:
     """Open the window. Returns a process exit code."""
     argv = sys.argv[1:] if argv is None else argv
+    from .splash import LoadingCard, close_launcher_splash
+
     if "--classic" in argv or not _webview2_installed():
+        close_launcher_splash()
         return _classic()
+
+    # The loading card goes up first: everything below takes a few seconds.
+    card = LoadingCard.start()
 
     try:
         import webview
     except Exception:  # pywebview or pythonnet missing/broken
         log.exception("pywebview unavailable; opening the classic window")
+        card.close()
         return _classic()
 
     _forbid_network()
@@ -103,6 +115,7 @@ def main(argv=None) -> int:
         backend = Backend()
     except StorageError:
         # The classic window already shows a themed explanation for this.
+        card.close()
         return _classic()
 
     settings = config.load_settings()
@@ -119,20 +132,49 @@ def main(argv=None) -> int:
     frame = WindowFrame(width, height)
     enable_drag_regions()
 
-    api = Api(backend, settings, on_chrome=restyle, frame=frame)
+    # With the card up, the window loads hidden behind it and appears only
+    # when the page is ready, so nobody sees a half-drawn window.
+    held = card.wait_shown(timeout=2.0)
+    revealed = threading.Event()
+
+    def reveal() -> None:
+        """Swap the card for the app: show the window, fade the card, play the intro."""
+        if revealed.is_set():
+            return
+        revealed.set()
+        window = holder.get("window")
+        try:
+            window.show()
+        except Exception:
+            log.exception("Could not show the window")
+        time.sleep(0.15)   # let the window paint once, still under the card
+        card.close()
+        try:
+            window.evaluate_js("window.__pameReveal && window.__pameReveal()")
+        except Exception:
+            log.debug("Could not start the intro", exc_info=True)
+
+    api = Api(backend, settings, on_chrome=restyle, frame=frame,
+              on_ready=reveal if held else None)
     colours = WINDOW_COLOURS.get(theme, WINDOW_COLOURS["dark"])
     # Until the page reports the exact colour of its sky, use the theme's.
     api.style_window(colours["caption"], colours["text"], theme == "dark")
     photo = photo_url(config.CUSTOM_BACKGROUND) if settings.get("photo") else None
-    page = build_page(api.snapshot(), theme, photo, frame="custom")
+    page = build_page(api.snapshot(), theme, photo, frame="custom", hold=held)
 
     window = webview.create_window(
         "PAME", html=page, js_api=api,
         width=width, height=height, x=x, y=y, min_size=(1000, 680),
         background_color=WINDOW_COLOURS.get(theme, WINDOW_COLOURS["dark"])["background"],
-        text_select=True, frameless=True, easy_drag=False,
+        text_select=True, frameless=True, easy_drag=False, hidden=held,
     )
     holder["window"] = window
+    if held:
+        # Never leave anyone waiting: show the app even if the page stays quiet.
+        threading.Thread(target=lambda: revealed.wait(25) or reveal(),
+                         name="pame-reveal-watchdog", daemon=True).start()
+    else:
+        card.close()
     api._attach(window)
     window.events.before_show += frame.install
     window.events.shown += api._apply_chrome
@@ -152,6 +194,7 @@ def main(argv=None) -> int:
     # private_mode keeps WebView2's browser profile in a temporary folder that
     # is deleted on exit: no cookies, caches or history left behind.
     webview.start(gui="edgechromium", private_mode=True, debug=debug)
+    card.close()   # in case the window closed before it was ever revealed
     return 0
 
 

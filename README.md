@@ -26,6 +26,12 @@ beside itself.
 The first time, Windows may say *"Windows protected your PC"*, because the
 .exe isn't signed by a company. Click **More info → Run anyway**.
 
+Starting takes a few seconds, because the .exe unpacks itself each time. A
+loading card shows a turning holographic globe the whole while, and fades
+away as the app appears. The very first launch of a new copy is slower: Windows
+Defender checks a new .exe before it lets it start, which can take up to half
+a minute with nothing on screen. Give it a moment; later launches don't wait.
+
 The window is drawn by **Microsoft Edge WebView2**, which comes with Windows 11
 and current Windows 10. If it is ever missing, PAME opens its classic
 window instead, so it always starts.
@@ -213,7 +219,11 @@ This program is offline by design, and that is enforced, not just promised:
 - **The Python side cannot open a connection.** pywebview needs Python's
   networking modules to load, so they are inside the .exe — but at start-up
   PAME disables every socket connect, listen and host-name lookup in
-  its own process. Anything that tried would get an error.
+  its own process. Anything that tried would get an error. The one
+  connection made before that is local and internal: the .exe's launcher
+  shows the loading card's still picture while it unpacks, and PAME tells it
+  to close over a connection to itself on your own PC (PyInstaller's
+  standard splash mechanism). Nothing leaves the machine.
 - **No browser profile is left behind.** WebView2 runs in private mode: its
   working files live in a temporary folder that is deleted when you close the
   window.
@@ -300,6 +310,12 @@ The logo lives in `assets\logo.svg`. After changing it, run
 `.venv-build\Scripts\python.exe tools\make_icon.py` to redraw `assets\icon.ico`
 (the build also does this by itself when the logo is newer than the icon).
 
+The loading card is drawn by `tools\make_loader.py` (the globe's continents
+come from the simplified outlines in `tools\world_outline.py`). After changing
+its look, run `.venv-build\Scripts\python.exe tools\make_loader.py` to redraw
+`assets\splash.png` and `src\taskmanager\web\ui\loader\`; the build draws them
+by itself if they are missing. Set `PAME_NO_LOADER=1` to start without it.
+
 ## Tests
 
 ```powershell
@@ -320,9 +336,12 @@ TaskManager/
 ├── main.py                     # entry point — command line
 ├── build_exe.py                # builds the .exe
 ├── requirements.txt            # pywebview, Pillow
-├── assets/                     # logo.svg, icon.ico and the screenshots in this file
+├── assets/                     # logo.svg, icon.ico, splash.png, the screenshots here
 ├── tests/                      # parser and bridge tests
-├── tools/make_icon.py          # turns logo.svg into icon.ico
+├── tools/
+│   ├── make_icon.py            # turns logo.svg into icon.ico
+│   ├── make_loader.py          # draws the loading card and its turning globe
+│   └── world_outline.py        # simplified continent outlines for the globe
 └── src/taskmanager/
     ├── config.py               # where data lives (works frozen or from source)
     ├── models/                 # Task, Event, Note, Exam, Resource — validated
@@ -334,6 +353,7 @@ TaskManager/
     │   ├── __init__.py         # opens the window, locks down networking
     │   ├── api.py              # the bridge between the page and the services
     │   ├── frame.py            # PAME's own title bar: move, resize, maximize
-    │   └── ui/                 # index.html, app.css, app.js, the font
+    │   ├── splash.py           # the loading card shown while PAME starts
+    │   └── ui/                 # index.html, app.css, app.js, the font, loader/
     └── gui/                    # the classic Tk window (fallback)
 ```

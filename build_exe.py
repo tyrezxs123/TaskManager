@@ -25,6 +25,10 @@ ROOT = Path(__file__).resolve().parent
 LOGO = ROOT / "assets" / "logo.svg"
 ICON = ROOT / "assets" / "icon.ico"
 UI = ROOT / "src" / "taskmanager" / "web" / "ui"
+# The loading card: the still picture shown while the .exe unpacks itself,
+# and the animated globe shown while the app starts (tools/make_loader.py).
+SPLASH = ROOT / "assets" / "splash.png"
+LOADER = [UI / "loader" / "card.png", UI / "loader" / "globe.webp", SPLASH]
 
 # Left out of the bundle because nothing uses them: smaller download, smaller
 # attack surface. pywebview needs Python's socket, http, urllib, email, html,
@@ -64,6 +68,11 @@ def main() -> int:
         subprocess.run([sys.executable, str(ROOT / "tools" / "make_icon.py")],
                        check=True)
 
+    if not all(path.exists() for path in LOADER):
+        print("Drawing the loading card first (takes a minute or two)...")
+        subprocess.run([sys.executable, str(ROOT / "tools" / "make_loader.py")],
+                       check=True)
+
     exe = out_dir / "PAME.exe"
     if exe.exists():
         try:
@@ -88,6 +97,7 @@ def main() -> int:
         "--clean",
         "--paths", str(ROOT / "src"),
         "--icon", str(ICON),
+        "--splash", str(SPLASH),   # shown the moment PAME.exe is double-clicked
         "--add-data", f"{UI}{';' if sys.platform == 'win32' else ':'}taskmanager/web/ui",
         "--collect-submodules", "taskmanager",
         "--distpath", str(staging),

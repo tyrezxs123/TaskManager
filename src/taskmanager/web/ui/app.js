@@ -2008,13 +2008,30 @@
 
     renderRail();
     go("home", { first: true });
-    document.body.classList.remove("booting");
-    if (motion()) {
+
+    // The intro. Normally it plays straight away. While PAME's loading card
+    // covers the window (window.__PAME_HOLD__), the page gets ready out of
+    // sight, tells Python, and plays the intro as the card fades.
+    const held = !!window.__PAME_HOLD__;
+    let revealed = false;
+    const reveal = () => {
+      if (revealed) return;
+      revealed = true;
+      document.body.classList.remove("booting");
+      if (!motion()) return;
       $(".rail").animate([{ opacity: 0, transform: "translateX(-18px)" }, { opacity: 1, transform: "none" }],
                          { duration: 700, easing: EASE_OUT, fill: "backwards" });
       $(".topbar").animate([{ opacity: 0, transform: "translateY(-10px)" }, { opacity: 1, transform: "none" }],
                            { duration: 700, delay: 80, easing: EASE_OUT, fill: "backwards" });
       $(".sky").animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 1200, easing: EASE_OUT });
+      if (held) enterPanels($("#page"), { first: true });   // their first entrance played unseen
+    };
+    if (held) {
+      window.__pameReveal = reveal;
+      document.fonts.ready.then(() => bridge.call("page_ready")).catch(reveal);
+      setTimeout(reveal, 20000);   // never stay hidden
+    } else {
+      reveal();
     }
 
     document.fonts.ready.then(() => { moveNavThumb(true); $$(".seg").forEach((s) => placeThumb(s, true)); });
