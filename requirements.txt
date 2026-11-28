@@ -1,0 +1,7 @@
+# The window is drawn by Microsoft Edge WebView2 through pywebview (which
+# brings pythonnet on Windows). The interface itself is plain HTML/CSS/JS in
+# src/taskmanager/web/ui — no frameworks, nothing fetched from the internet.
+pywebview>=6.0
+# Pillow draws the anti-aliased shapes in the classic Tk window, which opens
+# instead if WebView2 is ever unavailable (python gui.py --classic).
+pillow>=10.0

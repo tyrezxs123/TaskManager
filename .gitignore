@@ -1,0 +1,16 @@
+# Your own tasks, notes, exams and files. Never upload these.
+data/
+dist/data/
+
+# Build output. The .exe is shared through GitHub Releases, not the repo.
+build/
+dist/
+
+# Python caches and the build environment
+__pycache__/
+*.py[cod]
+.venv*/
+venv/
+
+# Claude Code's local permission settings
+.claude/settings.local.json

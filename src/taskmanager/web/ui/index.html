@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en" data-theme="{{THEME}}" data-bg="{{BG}}" data-frame="{{FRAME}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>PAME</title>
+<style>/*{{CSS}}*/</style>
+<style id="photoStyle">/*{{PHOTO}}*/</style>
+</head>
+<body class="booting">
+
+<!-- The sky everything floats on. Purely decorative. -->
+<div class="sky" aria-hidden="true">
+  <div class="sky-orb orb-a"></div>
+  <div class="sky-orb orb-b"></div>
+  <div class="sky-orb orb-c"></div>
+  <div class="sky-orb orb-d"></div>
+  <div class="sky-photo"></div>
+  <canvas class="sky-stars" id="stars"></canvas>
+  <div class="sky-grain"></div>
+</div>
+
+<div class="shell">
+  <aside class="rail glass" aria-label="Main">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 1024 1024">
+        <defs><linearGradient id="pame-ribbon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F0ABFC"/><stop offset=".5" stop-color="#A78BFA"/><stop offset="1" stop-color="#60A5FA"/></linearGradient></defs>
+        <rect width="1024" height="1024" rx="230" fill="#1B1640"/>
+        <g transform="translate(112 112) scale(6.6667)">
+          <path d="M80 18 H38 Q26 18 26 30 V48 Q26 60 38 60 H82 Q94 60 94 72 V90 Q94 102 82 102 H26" fill="none" stroke="url(#pame-ribbon)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M60 60 V102" stroke="#34D399" stroke-width="14" stroke-linecap="round" opacity=".9"/>
+          <circle cx="96" cy="26" r="8" fill="#34D399"/>
+        </g>
+      </svg></span>
+      <span class="brand-name">PAME</span>
+    </div>
+    <nav class="nav" id="nav">
+      <span class="nav-thumb" aria-hidden="true"></span>
+      <button class="nav-item" data-page="home"><svg class="i"><use href="#i-home"/></svg><span>Home</span><span class="nav-count"></span></button>
+      <button class="nav-item" data-page="tasks"><svg class="i"><use href="#i-tasks"/></svg><span>Tasks</span><span class="nav-count"></span></button>
+      <button class="nav-item" data-page="calendar"><svg class="i"><use href="#i-calendar"/></svg><span>Calendar</span><span class="nav-count"></span></button>
+      <button class="nav-item" data-page="exams"><svg class="i"><use href="#i-exam"/></svg><span>Exams</span><span class="nav-count"></span></button>
+      <button class="nav-item" data-page="notes"><svg class="i"><use href="#i-note"/></svg><span>Notes</span><span class="nav-count"></span></button>
+      <button class="nav-item" data-page="resources"><svg class="i"><use href="#i-folder"/></svg><span>Resources</span><span class="nav-count"></span></button>
+    </nav>
+    <div class="rail-foot">
+      <p class="keys"><kbd>Ctrl</kbd><kbd>N</kbd><span>New task</span></p>
+      <p class="keys"><kbd>Ctrl</kbd><kbd>D</kbd><span>Day or night</span></p>
+      <p class="keys"><kbd>Ctrl</kbd><kbd>F</kbd><span>Search</span></p>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="topbar-text">
+        <p class="today-line" id="todayLine"></p>
+        <h1 class="page-title" id="pageTitle"></h1>
+        <p class="page-sub" id="pageSub"></p>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-glass" id="todayBtn" type="button">Today</button>
+        <button class="btn btn-primary" id="newTaskBtn" type="button"><svg class="i"><use href="#i-plus"/></svg>New task</button>
+        <button class="btn btn-glass btn-round" id="bgBtn" type="button" aria-label="Change background" aria-haspopup="dialog" title="Background"><svg class="i"><use href="#i-image"/></svg></button>
+        <button class="dn" id="themeToggle" type="button" role="switch" aria-checked="false" aria-label="Night mode" title="Day or night (Ctrl+D)">
+          <span class="dn-track">
+            <span class="dn-sky dn-sky-day"></span>
+            <span class="dn-sky dn-sky-night"></span>
+            <span class="dn-stars">
+              <i style="--x:10px;--y:7px;--s:2px;--d:0s"></i>
+              <i style="--x:22px;--y:19px;--s:1.5px;--d:.6s"></i>
+              <i style="--x:33px;--y:9px;--s:1.5px;--d:1.2s"></i>
+              <i style="--x:16px;--y:25px;--s:1px;--d:.3s"></i>
+              <i style="--x:41px;--y:22px;--s:1px;--d:.9s"></i>
+              <b style="--x:27px;--y:4px"></b>
+              <b style="--x:7px;--y:15px;--k:.7"></b>
+            </span>
+            <span class="dn-clouds">
+              <span class="dn-cloud dn-cloud-back"></span>
+              <span class="dn-cloud dn-cloud-front"></span>
+            </span>
+            <span class="dn-orb">
+              <span class="dn-halo"></span>
+              <span class="dn-knob">
+                <span class="dn-moon"><i></i><i></i><i></i></span>
+              </span>
+            </span>
+          </span>
+        </button>
+      </div>
+    </header>
+    <section class="page" id="page" aria-live="off"></section>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+<div id="layer"></div>
+
+<!-- PAME's own title bar: the sky shows through it. The strip moves the
+     window (WebView2 app-region), the grips resize its top edge. -->
+<div class="winbar" id="winbar">
+  <div class="winbar-buttons" role="group" aria-label="Window">
+    <button class="wc" type="button" data-win="minimize" tabindex="-1" aria-label="Minimize" title="Minimize"><span aria-hidden="true">&#xE921;</span></button>
+    <button class="wc" type="button" data-win="toggle" tabindex="-1" aria-label="Maximize" title="Maximize" id="winMax"><span aria-hidden="true" class="wc-max">&#xE922;</span><span aria-hidden="true" class="wc-restore">&#xE923;</span></button>
+    <button class="wc wc-close" type="button" data-win="close" tabindex="-1" aria-label="Close" title="Close"><span aria-hidden="true">&#xE8BB;</span></button>
+  </div>
+  <div class="grip grip-top" data-edge="top"></div>
+  <div class="grip grip-tl" data-edge="topleft"></div>
+  <div class="grip grip-tr" data-edge="topright"></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.8l8.5 6.7"/><path d="M5.8 9v10.2c0 .5.4.8.8.8h10.8c.4 0 .8-.3.8-.8V9"/><path d="M10 20v-5.2h4V20"/></symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24"><path d="M3.8 6.7l2 2 3.5-3.9"/><path d="M12.5 7h7.7"/><path d="M3.8 15.7l2 2 3.5-3.9"/><path d="M12.5 16h7.7"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17"/><path d="M8 3v4"/><path d="M16 3v4"/></symbol>
+    <symbol id="i-exam" viewBox="0 0 24 24"><path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.6c0 1.4 2.5 2.9 5.5 2.9s5.5-1.5 5.5-2.9V11"/><path d="M21.5 9v5.5"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M6 3.5h8.5l4 4V19c0 .8-.7 1.5-1.5 1.5H6c-.8 0-1.5-.7-1.5-1.5V5c0-.8.7-1.5 1.5-1.5z"/><path d="M14.5 3.5v4h4"/><path d="M8.5 12h7"/><path d="M8.5 16h4.5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7c0-.8.7-1.5 1.5-1.5h4l2 2.5h8c.8 0 1.5.7 1.5 1.5v8.5c0 .8-.7 1.5-1.5 1.5H5c-.8 0-1.5-.7-1.5-1.5z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.3"/><path d="m16 16 4.2 4.2"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.8h5V7"/><path d="M6.5 7l.9 12.2c.1.7.6 1.3 1.4 1.3h6.4c.8 0 1.3-.6 1.4-1.3L17.5 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11"/><path d="M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="m7.5 10.8 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M13.5 4.5h6v6"/><path d="m19.5 4.5-8.5 8.5"/><path d="M18 14v4.5c0 .8-.7 1.5-1.5 1.5h-11c-.8 0-1.5-.7-1.5-1.5v-11C4 6.7 4.7 6 5.5 6H10"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5h3.8L19 8.8a2.1 2.1 0 0 0-3-3L5.4 16.6z"/><path d="m14.5 7.3 2.9 2.9"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.3"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 20.8s-6.3-5.6-6.3-10.6a6.3 6.3 0 0 1 12.6 0c0 5-6.3 10.6-6.3 10.6z"/><circle cx="12" cy="10.2" r="2.3"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 4 8.5 4.3L12 12.6 3.5 8.3z"/><path d="m3.5 12.3 8.5 4.3 8.5-4.3"/><path d="m3.5 16.2 8.5 4.3 8.5-4.3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.5 4.3 4.3L18.5 8"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6.5 3.5h7.5l4 4V19c0 .8-.7 1.5-1.5 1.5h-10c-.8 0-1.5-.7-1.5-1.5V5c0-.8.7-1.5 1.5-1.5z"/><path d="M14 3.5v4h4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.2 21 19.5H3z"/><path d="M12 10v4.2"/><path d="M12 17.1v.1"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="9.7" r="1.8"/><path d="m4 17.5 4.6-4.6c.6-.6 1.5-.6 2.1 0l2.3 2.3"/><path d="m12.2 14.4 2-2c.6-.6 1.5-.6 2.1 0l3.7 3.7"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.8v2M12 19.2v2M2.8 12h2M19.2 12h2M5.5 5.5 7 7M17 17l1.5 1.5M5.5 18.5 7 17M17 7l1.5-1.5"/></symbol>
+  </defs>
+</svg>
+
+<script>/*{{BOOT}}*/</script>
+<script>/*{{JS}}*/</script>
+</body>
+</html>
